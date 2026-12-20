@@ -21,6 +21,7 @@ def load_data(data_dir, max_healthy=0, seed=42):
     df = df.drop_duplicates(subset=['disk_id', 'node_id'], keep='first')
     for c in USAGE + ERRORS:
         df[c] = pd.to_numeric(df[c], errors='coerce')
+        df[c] = df[c].replace([np.inf, -np.inf], np.nan)
     if max_healthy and (df.label == 0).sum() > max_healthy:
         h = df[df.label == 0].sample(max_healthy, random_state=seed)
         df = pd.concat([df[df.label == 1], h], ignore_index=True)

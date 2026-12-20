@@ -1,6 +1,6 @@
 import pandas as pd
 from src.data_prep import SCENARIOS, load_data, split_indices, undersample
-from src.modelling import train_knn, train_nb, risk_score, choose_thresholds, categorize
+from src.modeling import train_knn, train_nb, risk_score, choose_thresholds, categorize
 
 df = load_data('data_sintetis')
 y = df.label.values
