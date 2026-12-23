@@ -12,19 +12,37 @@ SCENARIOS = {'A': USAGE, 'B': USAGE + ERRORS}
 RATIOS = [1, 5]   # rasio sehat:gagal pada data latih
 
 
+
 def load_data(data_dir, max_healthy=0, seed=42):
     healthy = pd.read_csv(os.path.join(data_dir, 'ssd_smart.csv'))
     failed = pd.read_csv(os.path.join(data_dir, 'ssd_failure_ticket.csv'))
+
     healthy['label'] = 0
     failed['label'] = 1
+
     df = pd.concat([failed, healthy], ignore_index=True)
-    df = df.drop_duplicates(subset=['disk_id', 'node_id'], keep='first')
+
+    df = df.drop_duplicates(
+        subset=['disk_id', 'node_id'],
+        keep='first'
+    )
+
+    # Mengubah fitur SMART menjadi numerik
     for c in USAGE + ERRORS:
         df[c] = pd.to_numeric(df[c], errors='coerce')
+
+    # Mengubah infinity menjadi missing value
+    df[USAGE + ERRORS] = df[USAGE + ERRORS].replace(
+        [np.inf, -np.inf],
+        np.nan
+    )
+
     if max_healthy and (df.label == 0).sum() > max_healthy:
         h = df[df.label == 0].sample(max_healthy, random_state=seed)
         df = pd.concat([df[df.label == 1], h], ignore_index=True)
+
     print(df.label.value_counts())
+
     return df.reset_index(drop=True)
 
 
