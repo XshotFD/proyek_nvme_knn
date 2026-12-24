@@ -1,10 +1,17 @@
 import argparse
 import os
 import warnings
+import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 from src.data_prep import SCENARIOS, RATIOS, load_data, split_indices, undersample
-from src.modeling import train_knn, train_nb, risk_score, choose_thresholds
+from src.modeling import (
+    train_knn,
+    train_nb,
+    risk_score,
+    choose_thresholds,
+    categorize
+)
 from src.evaluation import metrics, plot_k_curves, plot_best, importance
 
 warnings.filterwarnings('ignore')
@@ -50,16 +57,69 @@ def main():
                     scen, ratio, name, m['f1'], m['precision'],
                     m['recall'], m['roc_auc'], params))
                 if name == 'KNN' and (best is None or val_auc > best['val_auc']):
-                    best = dict(val_auc=val_auc, model=model, feats=feats,
-                                tau2=tau2, p_te=p_te, yte=yte, Xte=Xte)
+                    best = dict(
+                        val_auc=val_auc,
+                        model=model,
+                        feats=feats,
+                        tau1=tau1,
+                        tau2=tau2,
+                        p_te=p_te,
+                        yte=yte,
+                        Xte=Xte
+                    )
 
     pd.DataFrame(rows).to_csv(os.path.join(a.out_dir, 'hasil_metrik.csv'), index=False)
     plot_k_curves(kcurves, a.out_dir)
     plot_best(best['yte'], best['p_te'], best['tau2'], a.out_dir)
+
+    # Membuat kategori risiko SSD menggunakan threshold validasi
+    kategori = categorize(
+    best['p_te'],
+    best['tau1'],
+    best['tau2']
+)
+
+    # Menyimpan hasil prediksi SSD
+    hasil_prediksi = df.iloc[i_te][['disk_id', 'node_id']].copy()
+
+    hasil_prediksi['label_aktual'] = best['yte']
+    hasil_prediksi['skor_risiko'] = best['p_te']
+    hasil_prediksi['kategori_risiko'] = kategori
+
+    hasil_prediksi.to_csv(
+    os.path.join(a.out_dir, 'prediksi_risiko.csv'),
+    index=False
+    )
+
+    print('\n=== DISTRIBUSI KATEGORI RISIKO ===')
+    print(hasil_prediksi['kategori_risiko'].value_counts())
+
+    print('\nHasil prediksi tersimpan di prediksi_risiko.csv')
+
     Xs, ys = best['Xte'], best['yte']
-    if len(Xs) > 20000:                      # sampel uji agar permutation importance cepat
-        keep = pd.Series(range(len(Xs))).sample(20000, random_state=a.seed)
-        Xs, ys = Xs.iloc[keep], ys[keep]
+
+    if len(Xs) > 20000:
+        positive = np.flatnonzero(ys == 1)
+        negative = np.flatnonzero(ys == 0)
+
+        number_negative = min(
+            len(negative),
+            max(0, 20000 - len(positive))
+        )
+
+        sampled_negative = np.random.default_rng(a.seed).choice(
+            negative,
+            size=number_negative,
+            replace=False
+        )
+
+        selected = np.concatenate([positive, sampled_negative])
+        Xs = Xs.iloc[selected]
+        ys = ys[selected]
+
+    importance(best['model'], Xs, ys, best['feats'], a.out_dir, a.seed)
+    print('Selesai. Hasil ada di folder', a.out_dir)
+    
     importance(best['model'], Xs, ys, best['feats'], a.out_dir, a.seed)
     print('Selesai. Hasil ada di folder', a.out_dir)
 
