@@ -15,9 +15,27 @@ y = df["label"].values
 # Membagi dataset
 i_tr, i_val, i_te = split_indices(y)
 
-# Menyiapkan data training dan validation
+# Memastikan tidak ada data yang tumpang tindih
+assert len(set(i_tr) & set(i_val)) == 0
+assert len(set(i_tr) & set(i_te)) == 0
+assert len(set(i_val) & set(i_te)) == 0
+
+print("\n=== PEMERIKSAAN PEMBAGIAN DATA ===")
+
+for nama, idx in [
+    ("latih", i_tr),
+    ("validasi", i_val),
+    ("uji", i_te)
+]:
+    print(
+        nama,
+        len(idx),
+        "Proporsi gagal:",
+        y[idx].mean()
+    )
+
+# Menyiapkan data training
 y_train = y[i_tr]
-y_val = y[i_val]
 
 print("\n=== PENGUJIAN PIPELINE KNN ===")
 
